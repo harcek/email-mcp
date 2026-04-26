@@ -500,6 +500,9 @@ export default class ImapService {
       mailbox?: string;
       page?: number;
       pageSize?: number;
+      since?: string;
+      before?: string;
+      includeBody?: boolean;
       to?: string;
       hasAttachment?: boolean;
       largerThan?: number;
@@ -515,10 +518,29 @@ export default class ImapService {
 
     const lock = await client.getMailboxLock(mailbox);
     try {
-      // Build search criteria — base query OR across subject/from/body
-      const baseCriteria: Record<string, unknown> = sanitizedQuery
-        ? { or: [{ subject: sanitizedQuery }, { from: sanitizedQuery }, { body: sanitizedQuery }] }
-        : {};
+      // Build search criteria — base query across subject/from (+ body if opted in)
+      // Body search is expensive on large mailboxes; opt-in only via includeBody flag.
+      // When body search is active and no since-date is set, default to last 90 days
+      // to prevent full-mailbox scans that timeout on large inboxes.
+      let effectiveSince = options.since;
+      if (sanitizedQuery && options.includeBody && !effectiveSince) {
+        const d = new Date();
+        d.setDate(d.getDate() - 90);
+        effectiveSince = d.toISOString();
+      }
+
+      const orFields: Record<string, string>[] = sanitizedQuery
+        ? [{ subject: sanitizedQuery }, { from: sanitizedQuery }]
+        : [];
+      if (sanitizedQuery && options.includeBody) {
+        orFields.push({ body: sanitizedQuery });
+      }
+      const baseCriteria: Record<string, unknown> =
+        orFields.length > 0 ? { or: orFields } : {};
+
+      // Date filters
+      if (effectiveSince) baseCriteria.since = new Date(effectiveSince);
+      if (options.before) baseCriteria.before = new Date(options.before);
 
       // Build additional filters as AND conditions
       const andConditions: Record<string, unknown>[] = [baseCriteria];

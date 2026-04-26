@@ -433,6 +433,13 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
       mailbox: z.string().default('INBOX').describe('Mailbox path (default: INBOX)'),
       page: z.coerce.number().int().min(1).default(1).describe('Page number'),
       pageSize: z.coerce.number().int().min(1).max(100).default(20).describe('Results per page'),
+      since: z.string().optional().describe('Limit search to emails after this date (ISO 8601). Strongly recommended for large mailboxes — without it, body search may timeout.'),
+      before: z.string().optional().describe('Limit search to emails before this date (ISO 8601)'),
+      include_body: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe('Include full body text in search (slower — scans all message content). Default false searches only subject and sender.'),
       to: z.string().optional().describe('Filter by recipient address'),
       has_attachment: z
         .boolean()
@@ -449,6 +456,9 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
           mailbox: params.mailbox,
           page: params.page,
           pageSize: params.pageSize,
+          since: params.since,
+          before: params.before,
+          includeBody: params.include_body,
           to: params.to,
           hasAttachment: params.has_attachment,
           largerThan: params.larger_than,
