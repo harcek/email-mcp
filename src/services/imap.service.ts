@@ -432,6 +432,62 @@ export default class ImapService {
   }
 
   // -------------------------------------------------------------------------
+  // Batch get emails (single IMAP FETCH for all UIDs — much cheaper than N×getEmail)
+  // -------------------------------------------------------------------------
+
+  async getEmailsBatch(
+    accountName: string,
+    emailIds: string[],
+    mailbox = 'INBOX',
+  ): Promise<PromiseSettledResult<Email>[]> {
+    const client = await this.connections.getImapClient(accountName);
+    const safeMailbox = sanitizeMailboxName(mailbox);
+
+    const lock = await client.getMailboxLock(safeMailbox);
+    try {
+      const range = emailIds.join(',');
+      const emailMap = new Map<number, Email>();
+
+      for await (const msg of client.fetch(
+        range,
+        {
+          uid: true,
+          envelope: true,
+          flags: true,
+          bodyStructure: true,
+          source: true,
+        },
+        { uid: true },
+      )) {
+        const raw = msg as unknown as Record<string, unknown>;
+        const uid = raw.uid as number;
+        // messageToEmail needs the client for part downloads — call with lock already held
+        try {
+          const email = await messageToEmail(raw, client, uid);
+          emailMap.set(uid, email);
+        } catch {
+          // Per-email errors collected individually below
+        }
+      }
+
+      // Return results in the same order as the requested IDs
+      return emailIds.map((id) => {
+        const uid = parseInt(id, 10);
+        const email = emailMap.get(uid);
+        if (email) {
+          return { status: 'fulfilled' as const, value: email };
+        }
+        return {
+          status: 'rejected' as const,
+          reason: new Error(`Email ${id} not found in ${mailbox}`),
+        };
+      });
+    } finally {
+      lock.release();
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Get email flags (lightweight — no body fetch, no \Seen change)
   // -------------------------------------------------------------------------
 

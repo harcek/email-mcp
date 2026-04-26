@@ -278,7 +278,8 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
   // ---------------------------------------------------------------------------
   server.tool(
     'get_emails',
-    'Fetch the full content of multiple emails in a single call (max 20). ' +
+    'Fetch the full content of multiple emails in a single IMAP call (max 50). ' +
+      'True batch fetch — opens the mailbox once and retrieves all requested emails together. ' +
       'More efficient than calling get_email repeatedly when triaging or summarising several emails. ' +
       'Does NOT mark emails as seen. ' +
       'Defaults to format="text" (HTML stripped) for compact, AI-friendly output.',
@@ -287,8 +288,8 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
       ids: z
         .array(z.string())
         .min(1)
-        .max(20)
-        .describe('Email IDs to fetch (max 20). Obtain IDs from list_emails or search_emails.'),
+        .max(50)
+        .describe('Email IDs to fetch (max 50). Obtain IDs from list_emails or search_emails.'),
       mailbox: z.string().default('INBOX').describe('Mailbox path (default: INBOX)'),
       format: z
         .enum(['full', 'text', 'stripped'])
@@ -308,9 +309,7 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
       const results: string[] = [];
       const errors: string[] = [];
 
-      const settled = await Promise.allSettled(
-        ids.map(async (emailId) => imapService.getEmail(account, emailId, mailbox)),
-      );
+      const settled = await imapService.getEmailsBatch(account, ids, mailbox);
 
       settled.forEach((outcome, i) => {
         const emailId = ids[i];
