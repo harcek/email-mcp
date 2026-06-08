@@ -420,8 +420,8 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
     'search_emails',
     'Search emails by keyword across subject, sender, and body. ' +
       'Omit query (or pass an empty string) to use it as a pure filter — e.g. find all emails ' +
-      'with attachments from a specific recipient without a keyword. ' +
-      'Supports additional filters for recipient, attachments, size, and reply status.',
+      'with attachments from a specific sender without a keyword. ' +
+      'Supports additional filters for sender, recipient, attachments, size, and reply status.',
     {
       account: z.string().describe('Account name from list_accounts'),
       query: z
@@ -440,6 +440,7 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
         .default(false)
         .describe('Include full body text in search (slower — scans all message content). Default false searches only subject and sender.'),
       to: z.string().optional().describe('Filter by recipient address'),
+      from: z.string().optional().describe('Filter by sender email address or name'),
       has_attachment: z
         .boolean()
         .optional()
@@ -459,6 +460,7 @@ export default function registerEmailsTools(server: McpServer, imapService: Imap
           before: params.before,
           includeBody: params.include_body,
           to: params.to,
+          from: params.from,
           hasAttachment: params.has_attachment,
           largerThan: params.larger_than,
           smallerThan: params.smaller_than,

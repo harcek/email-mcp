@@ -560,6 +560,7 @@ export default class ImapService {
       before?: string;
       includeBody?: boolean;
       to?: string;
+      from?: string;
       hasAttachment?: boolean;
       largerThan?: number;
       smallerThan?: number;
@@ -603,6 +604,9 @@ export default class ImapService {
 
       if (options.to) {
         andConditions.push({ to: options.to });
+      }
+      if (options.from) {
+        andConditions.push({ from: options.from });
       }
       if (options.largerThan !== undefined) {
         andConditions.push({ larger: options.largerThan * 1024 });
